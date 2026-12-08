@@ -1,0 +1,9 @@
+[parser]
+mineru_cli = '.mineru-runtime/Scripts/mineru-kit.exe'
+mineru_state_dir = '.mineru-runtime/state'
+mineru_tier = 'basic'
+# 如使用本机 MinerU HTTP 服务，可配置回环地址并优先使用它。
+# mineru_url = "http://127.0.0.1:8003/v1/file_parse"
+# 可选牙位模型，默认在 .casebook-fdi 查找下列文件。
+# fdi_yolo_model = '.casebook-fdi/tooth_yolo_v4_narrow.onnx'
+# fdi_ctc_model = '.casebook-fdi/fdi_tiny_ctc.onnx'

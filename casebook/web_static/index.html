@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>病例资料入库</title>
+  <link rel="stylesheet" href="/static/style.css?v=3.5.0">
+  <script defer src="/static/app.js?v=3.5.4"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#upload">病例资料入库</a>
+  <nav aria-label="主要功能"><a id="nav-upload" href="#upload">上传资料</a><a id="nav-library" href="#library">分类目录</a></nav>
+  <span id="connection" class="connection">连接中</span>
+</header>
+<main>
+  <section id="upload-page" hidden>
+    <div class="heading"><div><h1>上传病例资料</h1><p>解析内容、识别文件类型，并按「人名+日期」入库。</p></div></div>
+    <div class="upload-layout">
+      <form class="panel" id="upload-form">
+        <div class="field-row">
+          <label>患者姓名 <span>选填</span><input id="patient-name" maxlength="100" autocomplete="off" placeholder="已知姓名时可填写"></label>
+          <label>资料日期 <span>选填</span><input id="material-date" type="date"></label>
+        </div>
+        <p class="hint">文件自己的姓名和日期优先。此处仅填写本批缺失且确定相同的信息。</p>
+        <div id="dropzone" class="dropzone">
+          <strong>可同时拖入多份文件</strong><span>支持 ZIP、PDF、DICOM、照片、Office 和三维模型</span>
+          <div class="actions"><button type="button" class="button" id="pick-files">添加文件</button><button type="button" class="button" id="pick-folder">选择文件夹</button></div>
+        </div>
+        <input type="file" id="file-picker" multiple hidden><input type="file" id="folder-picker" webkitdirectory hidden>
+        <div id="selection" hidden><div class="paired"><strong id="file-count"></strong><button type="button" id="clear" class="text-button">清空</button></div><ul id="selected" class="selection"></ul></div>
+        <div class="actions"><button id="submit" type="submit" class="button primary" disabled>开始解析并入库</button><span id="upload-message" role="status"></span></div>
+        <progress id="upload-progress" max="100" value="0" hidden></progress>
+      </form>
+      <aside class="panel guide">
+        <h2>入库规则</h2>
+        <dl><dt>PDF</dt><dd>本机 MinerU 解析正文，并识别牙位十字符号。</dd><dt>照片</dt><dd id="photo-guide">读取像素判断上颌、下颌和咬合视图。</dd>
+          <dt>命名</dt><dd><code>张三+2026-12-03.pdf</code></dd></dl>
+        <p class="hint">姓名、日期或视图待确认的文件，可在分类目录补全。</p>
+      </aside>
+    </div>
+    <section class="recent"><h2>最近导入</h2><div id="recent-jobs"></div></section>
+  </section>
+  <section id="job-page" hidden>
+    <div class="heading"><div><a href="#upload">返回上传</a><h1 id="job-title">正在读取批次</h1></div><span class="pill" id="job-state"></span></div>
+    <div class="panel"><p id="job-message" role="status"></p><div id="job-inventory" class="spaced" hidden></div>
+      <div class="actions spaced"><a id="open-batch" class="button primary" hidden>查看本批资料</a><button class="button" id="retry" hidden>重试解析</button><button class="button" id="resume" hidden>重新选择原件续传</button><a class="button" href="#upload">上传其他资料</a></div>
+    </div>
+  </section>
+  <section id="library-page" hidden>
+    <div class="heading"><div><h1>分类目录</h1><p id="library-label">按文件类型查看已入库和待确认的资料。</p></div><div class="actions"><button class="button" type="button" data-open-merge>合并数据库</button><button id="organize" class="button" type="button">整理现有归档</button></div></div>
+    <div class="path-line"><span>保存位置</span><code id="library-path"></code><button id="copy-path" class="text-button" type="button">复制路径</button></div>
+    <div class="path-line"><span>患者文件夹</span><code id="patient-path"></code><button id="copy-patient-path" class="text-button" type="button">复制路径</button><button id="organize-patients" class="text-button" type="button" title="检查患者文件夹，把已入库但缺少的资料补进去">补齐患者文件夹</button></div>
+    <div id="type-cards" class="type-cards" aria-label="文件类型"></div>
+    <div class="panel">
+      <div class="filters">
+        <input type="search" id="search" aria-label="搜索姓名、文件名或日期" placeholder="搜索姓名、文件名或日期" maxlength="100">
+        <select id="status-filter" aria-label="归档状态"><option value="">全部状态</option><option value="filed">已入库</option><option value="pending">待确认</option></select>
+        <select id="knowledge-picker" aria-label="切换数据库" hidden><option value="">总数据库</option></select>
+        <select id="sort-order" aria-label="按入库时间排序"><option value="newest">入库时间 · 最新在前</option><option value="oldest">入库时间 · 最早在前</option></select>
+        <a id="all-files" href="#library" hidden>查看全部资料</a>
+      </div>
+      <div class="actions spaced"><button class="button" type="button" id="select-page" disabled>全选本页已入库文件</button><div id="table-selection" class="actions" hidden><span id="table-selected-count" class="hint"></span><button class="text-button" type="button" id="clear-table-selection">清空选择</button></div></div>
+      <div class="table-wrap"><table><thead><tr><th>文件</th><th>类型与视图</th><th>患者与日期</th><th>入库时间 <small>UTC+8</small></th><th>状态</th><th>操作</th></tr></thead><tbody id="material-rows"></tbody></table></div>
+      <div class="pagination"><span id="page-number"></span><button id="prev" class="button">上一页</button><button id="next" class="button">下一页</button></div>
+    </div>
+  </section>
+</main>
+<dialog id="merge-dialog" aria-labelledby="merge-title">
+  <div class="dialog-heading"><h2 id="merge-title">合并数据库</h2><button id="close-merge" class="text-button" type="button" aria-label="关闭合并窗口">×</button></div>
+  <form id="merge-form" class="merge-form">
+    <label class="merge-name">合并后数据库名称<input type="text" id="merge-name" maxlength="80" required autocomplete="off"></label>
+    <p class="hint">按患者姓名前缀搜索已入库文件，也可选择整个批次、患者资料或已有数据库。</p>
+    <div class="filters">
+      <select id="merge-kind" aria-label="资料来源"><option value="manual">手动勾选文件</option><option value="files">按姓名找文件</option><option value="batch">导入批次</option><option value="patient">患者资料</option><option value="library">已有数据库</option></select>
+      <input type="search" id="merge-query" aria-label="患者姓名或文件名前缀" placeholder="输入患者姓名前缀，例如示例" maxlength="100" autocomplete="off" autofocus>
+    </div>
+    <button id="merge-back-to-table" class="text-button" type="button" hidden>返回目录勾选文件</button>
+    <div id="merge-results-tools" class="paired" hidden><span id="merge-match-count" class="hint" role="status"></span><button id="merge-all" class="text-button" type="button">全选匹配文件</button></div>
+    <div class="merge-options" id="merge-options" aria-label="可合并的已入库资料"></div>
+    <div id="merge-pages" class="actions" hidden><button id="merge-prev" class="button" type="button">上一页匹配</button><button id="merge-next" class="button" type="button">下一页匹配</button></div>
+    <div id="merge-selected-searches" class="actions" hidden></div>
+    <div class="actions"><span id="merge-selection-count" class="hint"></span><button id="merge-clear" class="text-button" type="button">清空选择</button></div>
+    <div class="actions"><button id="merge-submit" class="button primary" type="submit" disabled>合并并打开</button><span id="merge-status" class="hint" role="status"></span></div>
+  </form>
+</dialog>
+<dialog id="detail">
+  <div class="dialog-heading"><h2>资料详情</h2><button id="close-detail" class="button" aria-label="关闭">×</button></div>
+  <div id="detail-content"></div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

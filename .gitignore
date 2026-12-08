@@ -1,0 +1,10 @@
+/data/
+/web-data/
+/.venv/
+/.casebook-runtime/
+/.mineru-runtime/
+/.casebook-vision/
+/.casebook-agent/
+__pycache__/
+*.pyc
+/casebook-runtime.local
